@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Git: машина часу</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: весела майстерня для дітей 10–12, коротко й по-людськи
+   IDEA: машина часу для робота — кожен коміт це точка збереження, як у грі
+   PICTURE: великий робот, якого діти змінюють, і живе дерево історії під ним
+   COLOUR+TYPE: бірюза домінує, жовтий підтримує, рожевий — акцент «ти тут»; Nunito
+   LAYOUT: місія зверху, робот + пульт збережень, далі мапа історії, словничок */
+:root{color-scheme:light dark;--bg:light-dark(#eef8f7,#0d1a1b);--ink:light-dark(#10272a,#e4f3f2);--card:light-dark(#fff,#16292b);--teal:light-dark(#0f8b8d,#2ec4b6);--pink:#ee4266;--yel:#ffd23f;--line:light-dark(#cfe3e2,#2a4447);--mut:light-dark(#4f6c6f,#93b4b6);--soft:light-dark(#e2f3f2,#1d3436)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{line-height:1.08;margin:0;text-wrap:balance}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;border:0;border-radius:12px;padding:8px 14px;font-weight:800;cursor:pointer;background:var(--soft);color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.go{background:var(--teal);color:#fff}.warn{background:var(--pink);color:#fff}
+input,select{min-height:44px;border:2px solid var(--line);border-radius:12px;padding:6px 12px;background:var(--card);color:var(--ink);width:100%}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--teal);color:#fff}
+.top .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(30px,5vw,48px);font-weight:900}
+.top p{margin:6px 0 0;max-width:60ch;font-size:17px;opacity:.95}
+.mis{background:var(--yel);color:#2a2100;border-radius:18px;padding:14px 18px;max-width:520px;flex:1 1 320px}
+.mis b{display:block;font-size:20px;font-weight:900}
+.mis small{display:block;font-size:13px;font-weight:800;opacity:.75}
+.mis .les{margin-top:8px;padding-top:8px;border-top:2px dashed rgba(0,0,0,.2);font-size:15px}
+</style>
+<header class="band top"><div class="wrap">
+  <div>
+    <h1>Git — машина часу для робота</h1>
+    <p>Змінюй робота, зберігай версії, подорожуй у минуле й створюй паралельні світи. Саме так програмісти бережуть свій код.</p>
+  </div>
+  <div class="mis" id="mis" aria-live="polite"></div>
+</div></header>
+
+<style>
+.ws{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px}
+.card{background:var(--card);border-radius:20px;padding:18px;border:2px solid var(--line)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:12px;align-items:end}
+.stage svg{width:100%;max-height:300px}
+.last{text-align:center;font-size:13px;color:var(--mut);font-weight:700}
+.last svg{width:100%;height:110px;background:var(--soft);border-radius:14px}
+.ed{display:grid;gap:10px;margin-top:12px}
+.row{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px;align-items:center}
+.row>span{font-weight:800;font-size:15px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts button{min-height:40px;padding:6px 12px;font-size:15px;border:2px solid transparent}
+.opts button.on{border-color:var(--teal);background:var(--card)}
+.sw{width:40px;padding:0!important;border-radius:50%!important}
+.sw.on{outline:3px solid var(--ink);outline-offset:2px}
+.ban{background:var(--pink);color:#fff;border-radius:14px;padding:12px 14px;margin-bottom:12px;display:none}
+.ban.show{display:block}
+.ban .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ban button{background:#fff;color:var(--pink)}
+@media(max-width:860px){.ws{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.stage{grid-template-columns:minmax(0,1fr) 90px}.row{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="band"><div class="wrap ws">
+  <section class="card" aria-label="Робот">
+    <div class="ban" id="ban"></div>
+    <div class="stage">
+      <div id="big"></div>
+      <div class="last"><div id="small"></div>останнє збереження</div>
+    </div>
+    <div class="ed" id="ed"></div>
+  </section>
+
+<style>
+.panel{display:grid;gap:14px;align-content:start}
+.panel h2{font-size:22px;font-weight:900;margin-bottom:8px}
+.stat{font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{background:var(--yel);color:#2a2100;border-radius:99px;padding:3px 10px;font-size:14px;font-weight:800}
+.ok{color:var(--teal);font-weight:800}
+.line{display:flex;gap:8px;flex-wrap:wrap}.line input,.line select{flex:1 1 180px;width:auto}
+.brs{display:flex;flex-wrap:wrap;gap:6px}
+.brs button.cur{background:var(--pink);color:#fff}
+.note{min-height:24px;font-weight:800;color:var(--pink)}
+.con{background:#10272a;color:#bdf5ec;border-radius:14px;padding:12px;font-size:14px;max-height:180px;overflow:auto}
+.con div{white-space:pre-wrap}.con i{color:#7f9c9e;font-style:normal}
+.sub{color:var(--mut);font-size:14px;margin:0 0 8px}
+</style>
+  <section class="panel" aria-label="Пульт збережень">
+    <div class="card">
+      <h2>Що змінилося?</h2>
+      <div id="st" class="stat"></div>
+      <div class="line" style="margin-top:12px">
+        <input id="msg" maxlength="40" placeholder="Підпис: що ти змінив?">
+        <button class="go" data-a="commit">Зберегти (коміт)</button>
+      </div>
+      <div class="line" style="margin-top:8px"><button data-a="restore">Скасувати зміни</button></div>
+      <div class="note" id="note" aria-live="polite"></div>
+    </div>
+    <div class="card">
+      <h2>Гілки</h2>
+      <p class="sub">Рожева — та, в якій ти зараз. Клацни іншу, щоб перейти.</p>
+      <div class="brs" id="brs"></div>
+      <div class="line" style="margin-top:10px">
+        <input id="bn" maxlength="20" placeholder="Назва нової гілки, напр. шапки">
+        <button data-a="branch">Створити гілку</button>
+      </div>
+      <div class="line" style="margin-top:10px">
+        <select id="ms" aria-label="Яку гілку злити"></select>
+        <button data-a="merge" id="mb">Злити сюди</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Так це виглядає в справжньому git</h2>
+      <div class="con" id="con"></div>
+    </div>
+  </section>
+</div></main>
+
+<style>
+.conf{position:fixed;inset:0;background:rgba(5,20,22,.6);display:none;align-items:center;justify-content:center;padding:14px;z-index:5}
+.conf.show{display:flex}
+.conf .card{max-width:560px;width:100%;max-height:90vh;overflow:auto}
+.conf h2{font-size:26px;font-weight:900;color:var(--pink)}
+.ck{margin-top:12px;padding:10px;background:var(--soft);border-radius:14px}
+.ck .opts{margin-top:6px}
+</style>
+<div class="conf" id="conf" role="dialog" aria-modal="true" aria-labelledby="cft"><div class="card" id="cfc"></div></div>
+
+<style>
+.hist h2{font-size:28px;font-weight:900}
+.gr{margin-top:12px;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:6px}
+.gr svg{display:block}
+.gr .t{font:800 13px Nunito,sans-serif}
+.leg{font-size:14px;color:var(--mut);margin-top:8px}
+.lg{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px}
+.lg button{width:100%;text-align:left;display:flex;gap:10px;align-items:center;background:var(--card);border:2px solid var(--line);font-weight:700}
+.lg .dot{width:18px;height:18px;border-radius:50%;flex:none}
+.lg code{color:var(--mut)}
+</style>
+<section class="band hist" style="padding-top:0"><div class="wrap">
+  <h2>Мапа історії</h2>
+  <p class="sub" style="margin-top:6px">Кожен кружечок — коміт (точка збереження), колір — колір робота в ту мить. Клацни кружечок, щоб подорожувати в часі.</p>
+  <div class="gr scroll" id="gr"></div>
+  <div class="leg">Рожеве кільце — «ти тут» (у git це зветься HEAD). Пунктир — злиття гілок.</div>
+  <h3 style="margin-top:18px;font-size:20px">Журнал поточної гілки <code>git log</code></h3>
+  <ul class="lg" id="lg"></ul>
+</div></section>
+
+<style>
+.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px}
+.gl div{background:var(--card);border-radius:16px;padding:14px;border-left:6px solid var(--teal)}
+.gl b{font-size:18px;display:block}
+.gl p{margin:4px 0 0}
+.all{margin-top:20px}.all summary{cursor:pointer;font-weight:900;font-size:18px;min-height:44px;display:flex;align-items:center}
+.all ol{padding-left:22px}.all li{margin:6px 0}.all li.d{color:var(--teal);font-weight:800}
+.foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:24px;color:var(--mut);font-size:14px}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2 style="font-size:28px;font-weight:900">Словничок</h2>
+  <div class="gl">
+    <div><b>Репозиторій</b><p>Папка проєкту, за якою стежить git. Тут це робот разом з усією його історією.</p></div>
+    <div><b>Коміт</b><p>Збереження з підписом, як чекпоінт у грі. До нього завжди можна повернутися. <code>git commit</code></p></div>
+    <div><b>Незбережені зміни</b><p>Те, що ти вже поміняв, але ще не зберіг. Їх можна скасувати. <code>git status</code></p></div>
+    <div><b>Гілка</b><p>Паралельний світ для експериментів. Головна версія при цьому не ламається. <code>git switch -c</code></p></div>
+    <div><b>main</b><p>Головна гілка. Тут лежить «чиста», робоча версія проєкту.</p></div>
+    <div><b>Злиття</b><p>Перенести вдалі зміни з однієї гілки в іншу. <code>git merge</code></p></div>
+    <div><b>Конфлікт</b><p>Коли дві гілки змінили одне й те саме по-різному. Git не вгадує, а питає людину.</p></div>
+    <div><b>GitHub</b><p>Сайт, де репозиторій живе в інтернеті, щоб уся команда працювала разом. <code>git push</code> / <code>git pull</code></p></div>
+  </div>
+  <details class="all"><summary>Усі місії</summary><ol id="allm"></ol></details>
+  <div class="foot"><span>Прогрес запам'ятовується в цьому браузері.</span><button id="rs" data-a="reset">Почати спочатку</button></div>
+</div></section>
+
+<script>
+{
+const P={
+ color:{l:'Колір',o:[['#2ec4b6','бірюзовий'],['#ff6b9a','рожевий'],['#ffc93c','жовтий'],['#4d7cfe','синій'],['#9aa3b0','сірий']]},
+ eyes:{l:'Очі',o:[['round','круглі'],['square','квадратні'],['happy','щасливі'],['visor','візор']]},
+ hat:{l:'Капелюх',o:[['none','без'],['cap','кепка'],['crown','корона'],['wizard','чарівника']]},
+ ant:{l:'Антена',o:[['no','немає'],['yes','є']]},
+ item:{l:'Предмет',o:[['none','нічого'],['balloon','кулька'],['flag','прапор'],['shield','щит']]}
+};
+const K=Object.keys(P);
+const nm=(k,v)=>(P[k].o.find(x=>x[0]===v)||[v,v])[1];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const nid=()=>Math.random().toString(16).slice(2,9);
+
+const MIS=[
+ ['Зміни робота','Вибери інший колір або капелюх зліва.','Зміни поки не збережені. Подивись праворуч: git бачить, що змінилося. Це як git status.',f=>f.changed],
+ ['Зроби перший коміт','Напиши підпис (наприклад, «синій колір») і натисни «Зберегти (коміт)».','Коміт — це точка збереження. На мапі історії з’явився новий кружечок.',(f,n)=>n>=2],
+ ['Ще два коміти','Зміни щось і збережи. А потім ще раз.','Тепер у тебе ланцюжок версій, і кожна пам’ятає, яка була перед нею.',(f,n)=>n>=4],
+ ['Зламай і врятуй','Наклацай купу змін, а потім натисни «Скасувати зміни».','Поки зміни не збережені, можна повернутися до останнього коміту. Нічого не губиться.',f=>f.restored],
+ ['Подорож у часі','Клацни найперший кружечок на мапі історії.','Git зберігає ВСІ версії, тож можна подивитися, яким проєкт був тиждень тому.',f=>f.travel],
+ ['Паралельний світ','Повернись у main, створи гілку (наприклад, «шапки») і зроби в ній коміт.','Гілка — копія для експериментів. Main при цьому лишається цілою.',f=>f.brc],
+ ['Злиття','Перейди в гілку main, вибери свою гілку внизу пульта і натисни «Злити сюди».','Злиття переносить вдалий експеримент у головну версію.',f=>f.merged],
+ ['Конфлікт!','Зміни колір у main і збережи. Потім перейди в іншу гілку, постав ІНШИЙ колір, збережи й злий.','Конфлікт — це коли двоє змінили одне місце. Git питає людину, бо сам не знає, що правильно.',f=>f.conf]
+];
+
+let S;
+function fresh(){
+ const id=nid(),s={color:'#9aa3b0',eyes:'round',hat:'none',ant:'no',item:'none'};
+ return {c:{[id]:{id,p:[],m:'Початок: простий робот',s,lane:'main'}},o:[id],br:{main:id},bo:['main'],h:{b:'main'},w:{...s},f:{},log:[['git init','створити репозиторій'],['git commit -m "Початок"','перше збереження']],les:''};
+}
+try{S=JSON.parse(localStorage.getItem('gitrobot2'))}catch(e){}
+if(!S||!S.c)S=fresh();
+const save=()=>{try{localStorage.setItem('gitrobot2',JSON.stringify(S))}catch(e){}};
+
+const hid=()=>S.h.b?S.br[S.h.b]:S.h.c;
+const hs=()=>S.c[hid()].s;
+const diff=()=>K.filter(k=>S.w[k]!==hs()[k]);
+const log=(c,t)=>{S.log.push([c,t]);if(S.log.length>40)S.log.shift()};
+const note=t=>{$('note').textContent=t||''};
+function anc(id){const set=new Set(),q=[id];while(q.length){const x=q.shift();if(set.has(x))continue;set.add(x);q.push(...S.c[x].p)}return set}
+function lca(a,b){const A=anc(a),q=[b],seen=new Set();while(q.length){const x=q.shift();if(A.has(x))return x;if(seen.has(x))continue;seen.add(x);q.push(...S.c[x].p)}return null}
+
+function robot(s){
+ const c=s.color;let h='<ellipse cx="100" cy="214" rx="56" ry="7" fill="#000" opacity=".12"/>';
+ h+='<rect x="72" y="182" width="18" height="30" rx="6" fill="#3b3f4a"/><rect x="110" y="182" width="18" height="30" rx="6" fill="#3b3f4a"/>';
+ h+='<rect x="36" y="132" width="28" height="12" rx="6" fill="#3b3f4a"/><rect x="136" y="132" width="28" height="12" rx="6" fill="#3b3f4a"/>';
+ h+=`<rect x="60" y="122" width="80" height="64" rx="14" fill="${c}"/><circle cx="100" cy="152" r="11" fill="#fff" opacity=".55"/><rect x="66" y="128" width="30" height="6" rx="3" fill="#fff" opacity=".35"/>`;
+ if(s.ant==='yes')h+='<line x1="140" y1="52" x2="158" y2="22" stroke="#3b3f4a" stroke-width="5" stroke-linecap="round"/><circle cx="160" cy="18" r="8" fill="#ee4266"/>';
+ h+=`<rect x="48" y="46" width="104" height="72" rx="18" fill="${c}"/><rect x="56" y="52" width="40" height="7" rx="3.5" fill="#fff" opacity=".35"/>`;
+ h+={round:'<circle cx="78" cy="80" r="11" fill="#fff"/><circle cx="122" cy="80" r="11" fill="#fff"/><circle cx="80" cy="82" r="5" fill="#1d1f26"/><circle cx="124" cy="82" r="5" fill="#1d1f26"/>',
+  square:'<rect x="67" y="71" width="22" height="18" rx="3" fill="#fff"/><rect x="111" y="71" width="22" height="18" rx="3" fill="#fff"/><rect x="74" y="76" width="9" height="9" fill="#1d1f26"/><rect x="118" y="76" width="9" height="9" fill="#1d1f26"/>',
+  happy:'<path d="M68 84 Q78 70 88 84 M112 84 Q122 70 132 84" stroke="#1d1f26" stroke-width="5" fill="none" stroke-linecap="round"/>',
+  visor:'<rect x="60" y="68" width="80" height="24" rx="12" fill="#1d1f26"/><rect x="70" y="77" width="60" height="6" rx="3" fill="#2ef2d0"/>'}[s.eyes]||'';
+ h+='<path d="M86 102 Q100 111 114 102" stroke="#1d1f26" stroke-width="4" fill="none" stroke-linecap="round"/>';
+ h+={none:'',cap:'<path d="M52 52 Q52 18 100 18 Q148 18 148 52 Z" fill="#ee4266"/><rect x="96" y="46" width="72" height="9" rx="4" fill="#c2304f"/>',
+  crown:'<polygon points="60,50 60,20 80,36 100,12 120,36 140,20 140,50" fill="#ffc93c" stroke="#d99a00" stroke-width="3" stroke-linejoin="round"/>',
+  wizard:'<polygon points="54,52 100,-8 146,52" fill="#6a4cff"/><circle cx="96" cy="26" r="4" fill="#ffd23f"/><circle cx="114" cy="40" r="3" fill="#ffd23f"/><circle cx="86" cy="42" r="2.5" fill="#ffd23f"/>'}[s.hat]||'';
+ h+={none:'',balloon:'<path d="M164 138 Q172 110 176 80" stroke="#666" stroke-width="2" fill="none"/><ellipse cx="178" cy="60" rx="16" ry="20" fill="#ee4266"/><ellipse cx="172" cy="52" rx="4" ry="6" fill="#fff" opacity=".5"/>',
+  flag:'<line x1="166" y1="164" x2="166" y2="84" stroke="#666" stroke-width="4" stroke-linecap="round"/><polygon points="166,84 196,96 166,108" fill="#ffd23f"/>',
+  shield:'<circle cx="172" cy="140" r="21" fill="#9aa3b0" stroke="#5c6370" stroke-width="4"/><path d="M172 126 V154 M158 140 H186" stroke="#5c6370" stroke-width="4"/>'}[s.item]||'';
+ return `<svg viewBox="0 -12 200 232" role="img" aria-label="Робот">${h}</svg>`;
+}
+
+function render(){
+ const det=!S.h.b,d=diff(),n=S.o.length;
+ if(d.length)S.f.changed=true;
+ $('big').innerHTML=robot(S.w);$('small').innerHTML=robot(hs());
+ // banner
+ const b=$('ban');
+ if(det){b.className='ban show';b.innerHTML=`<b>Ти в минулому!</b> Зараз відкрито старий коміт <code>${esc(hid())}</code>. Тут можна дивитися, але не змінювати.<div class="btns"><button data-a="back">Повернутися в «${esc(S.h.from)}»</button><button data-a="branch">Створити гілку звідси</button></div>`}
+ else b.className='ban';
+ // editor
+ $('ed').innerHTML=K.map(k=>`<div class="row"><span>${P[k].l}</span><div class="opts">${P[k].o.map(([v,t])=>k==='color'
+  ?`<button class="sw${S.w[k]===v?' on':''}" style="background:${v}" data-k="${k}" data-v="${v}" aria-label="${t}" title="${t}" ${det?'disabled':''}></button>`
+  :`<button class="${S.w[k]===v?'on':''}" data-k="${k}" data-v="${v}" ${det?'disabled':''}>${t}</button>`).join('')}</div></div>`).join('');
+ // status
+ $('st').innerHTML=d.length?`Незбережені зміни: ${d.length}<div class="chips">${d.map(k=>`<span class="chip">${P[k].l}: ${nm(k,hs()[k])} → ${nm(k,S.w[k])}</span>`).join('')}</div>`:'<span class="ok">Усе збережено. Змін немає.</span>';
+ // branches
+ $('brs').innerHTML=S.bo.map(x=>`<button class="${S.h.b===x?'cur':''}" data-br="${esc(x)}">${esc(x)}</button>`).join('');
+ const others=S.bo.filter(x=>x!==S.h.b);
+ $('ms').innerHTML=others.length?others.map(x=>`<option value="${esc(x)}">з гілки «${esc(x)}»</option>`).join(''):'<option value="">інших гілок ще немає</option>';
+ $('mb').disabled=!others.length||det;
+ $('mb').textContent=det?'Злити сюди':`Злити в «${S.h.b}»`;
+ // console
+ $('con').innerHTML=S.log.map(([c,t])=>`<div>$ ${esc(c)}  <i># ${esc(t)}</i></div>`).join('');$('con').scrollTop=1e6;
+ graph();
+ // log list
+ let x=hid(),li='';while(x){const c=S.c[x];li+=`<li><button data-c="${c.id}"><span class="dot" style="background:${c.s.color}"></span><code>${c.id}</code><span>${esc(c.m)}</span></button></li>`;x=c.p[0]}
+ $('lg').innerHTML=li;
+ // missions
+ const i=MIS.findIndex(m=>!m[3](S.f,n));
+ $('mis').innerHTML=(i<0?`<small>Усі 8 місій пройдено</small><b>Ти зрозумів git!</b>Справжній git робить те саме, тільки з файлами коду. Спробуй команди з чорного віконця на справжньому проєкті.`
+  :`<small>Місія ${i+1} з ${MIS.length}</small><b>${MIS[i][0]}</b>${MIS[i][1]}`)+(S.les?`<div class="les"><b style="font-size:15px;display:inline">Виконано!</b> ${S.les}</div>`:'');
+ $('allm').innerHTML=MIS.map(m=>`<li class="${m[3](S.f,n)?'d':''}">${m[3](S.f,n)?'✓ ':''}${m[0]} — ${m[2]}</li>`).join('');
+ save();
+}
+let prevDone=null;
+function check(){if(diff().length)S.f.changed=true;const n=S.o.length,done=MIS.map(m=>!!m[3](S.f,n));if(prevDone)done.forEach((v,i)=>{if(v&&!prevDone[i])S.les=MIS[i][2]});prevDone=done}
+
+function graph(){
+ const X=i=>40+i*62,Y=l=>56+l*60,lane=c=>Math.max(0,S.bo.indexOf(c.lane)),pos={};
+ S.o.forEach((id,i)=>pos[id]=[X(i),Y(lane(S.c[id]))]);
+ const W=X(S.o.length-1)+130,H=Y(S.bo.length-1)+40;let e='',nd='',tg='';
+ S.o.forEach(id=>{const c=S.c[id],[cx,cy]=pos[id];c.p.forEach((p,j)=>{const[px,py]=pos[p];e+=`<path d="M${px} ${py} C${px+34} ${py},${cx-34} ${cy},${cx} ${cy}" fill="none" stroke="var(--mut)" stroke-width="3" ${j?'stroke-dasharray="6 5"':''}/>`})});
+ S.o.forEach(id=>{const c=S.c[id],[x,y]=pos[id];
+  if(id===hid())nd+=`<circle cx="${x}" cy="${y}" r="20" fill="none" stroke="#ee4266" stroke-width="4"/>`;
+  nd+=`<circle cx="${x}" cy="${y}" r="14" fill="${c.s.color}" stroke="var(--ink)" stroke-width="2" data-c="${id}" style="cursor:pointer"><title>${esc(c.m)} (${id})</title></circle>`;
+  S.bo.filter(b=>S.br[b]===id).forEach((b,k)=>{const w=b.length*8+18,cur=S.h.b===b,ty=y-46-k*22;tg+=`<g data-br="${esc(b)}" style="cursor:pointer"><rect x="${x-w/2}" y="${ty}" width="${w}" height="19" rx="9" fill="${cur?'#ee4266':'var(--teal)'}"/><text class="t" x="${x}" y="${ty+14}" text-anchor="middle" fill="#fff">${esc(b)}</text></g>`});
+ });
+ const top=Math.max(0,...S.o.map(id=>S.bo.filter(b=>S.br[b]===id).length))*22;
+ $('gr').innerHTML=`<svg width="${W}" height="${H+top}" viewBox="0 ${-top} ${W} ${H+top}">${e}${nd}${tg}</svg>`;
+ $('gr').scrollLeft=1e6;
+}
+
+function commit(){
+ if(!S.h.b)return note('У минулому не можна зберігати. Спершу повернись або створи гілку.');
+ if(!diff().length)return note('Немає що зберігати: спершу зміни робота.');
+ const m=$('msg').value.trim()||'Зміни: '+diff().map(k=>P[k].l.toLowerCase()).join(', ');
+ const id=nid();S.c[id]={id,p:[hid()],m,s:{...S.w},lane:S.h.b};S.o.push(id);S.br[S.h.b]=id;
+ if(S.h.b!=='main')S.f.brc=true;
+ log(`git commit -m "${m}"`,'зберегти версію');$('msg').value='';note('');
+}
+function goto(id){
+ if(S.h.b&&diff().length)return note('Спершу збережи або скасуй зміни, інакше вони загубляться.');
+ const tip=S.bo.find(b=>S.br[b]===id);
+ if(tip){S.h={b:tip};log(`git switch ${tip}`,'перейти на гілку')}
+ else{S.h={c:id,from:S.h.b||S.h.from};S.f.travel=true;log(`git checkout ${id}`,'подивитися старий коміт')}
+ S.w={...hs()};note('');
+}
+function newBranch(){
+ let n=$('bn').value.trim().replace(/\s+/g,'-').slice(0,20);
+ if(!n)return note('Напиши назву гілки в полі під кнопками гілок.');
+ if(S.br[n])return note('Гілка з такою назвою вже є.');
+ S.br[n]=hid();S.bo.push(n);S.h={b:n};$('bn').value='';
+ log(`git switch -c ${n}`,'створити гілку і перейти в неї');note('');
+}
+let C=null;
+function merge(){
+ const o=$('ms').value;if(!o||!S.h.b)return;
+ if(diff().length)return note('Спершу збережи або скасуй зміни.');
+ const a=hid(),b=S.br[o];
+ if(anc(a).has(b))return note(`У «${S.h.b}» вже є все з «${o}». Зливати нічого.`);
+ log(`git merge ${o}`,`злити «${o}» у «${S.h.b}»`);
+ if(anc(b).has(a)){S.br[S.h.b]=b;S.w={...S.c[b].s};S.f.merged=true;note('Злито! (Перемотка вперед: у «'+S.h.b+'» не було нових комітів.)');return}
+ const base=S.c[lca(a,b)].s,A=S.c[a].s,B=S.c[b].s,res={},cf=[];
+ K.forEach(k=>{if(A[k]===B[k])res[k]=A[k];else if(A[k]===base[k])res[k]=B[k];else if(B[k]===base[k])res[k]=A[k];else cf.push(k)});
+ if(!cf.length){finish(o,res);return}
+ S.f.cfSeen=true;C={o,res,cf,pick:{},A,B};log('# КОНФЛІКТ у: '+cf.map(k=>P[k].l.toLowerCase()).join(', '),'git просить людину вирішити');showC();
+}
+function finish(o,res){
+ const id=nid();S.c[id]={id,p:[hid(),S.br[o]],m:`Злиття «${o}» у «${S.h.b}»`,s:res,lane:S.h.b};S.o.push(id);S.br[S.h.b]=id;S.w={...res};S.f.merged=true;note('Злито!');
+}
+function showC(){
+ const all=C.cf.every(k=>C.pick[k]);
+ $('cfc').innerHTML=`<h2 id="cft">Конфлікт!</h2><p>І в «${esc(S.h.b)}», і в «${esc(C.o)}» змінили одне й те саме, але по-різному. Git не знає, що правильно. Вирішуєш ти:</p>`+
+ C.cf.map(k=>`<div class="ck"><b>${P[k].l}</b><div class="opts"><button class="${C.pick[k]===C.A[k]?'on':''}" data-pk="${k}" data-pv="${C.A[k]}">${nm(k,C.A[k])} <small>(з «${esc(S.h.b)}»)</small></button><button class="${C.pick[k]===C.B[k]?'on':''}" data-pk="${k}" data-pv="${C.B[k]}">${nm(k,C.B[k])} <small>(з «${esc(C.o)}»)</small></button></div></div>`).join('')+
+ `<div class="line" style="margin-top:14px"><button class="go" data-a="cfdone" ${all?'':'disabled'}>Завершити злиття</button><button data-a="cfabort">Скасувати злиття</button></div>`;
+ $('conf').classList.add('show');
+}
+
+document.addEventListener('click',ev=>{
+ const t=ev.target.closest('[data-a],[data-k],[data-br],[data-c],[data-pk]');if(!t||t.disabled)return;
+ const a=t.dataset.a;
+ if(t.dataset.k){S.w[t.dataset.k]=t.dataset.v;note('')}
+ else if(t.dataset.pk){C.pick[t.dataset.pk]=t.dataset.pv;showC();return}
+ else if(t.dataset.br!==undefined){const b=t.dataset.br;if(S.h.b===b)return;if(S.h.b&&diff().length)note('Спершу збережи або скасуй зміни, інакше вони загубляться.');else{S.h={b};S.w={...hs()};log(`git switch ${b}`,'перейти на гілку');note('')}}
+ else if(t.dataset.c)goto(t.dataset.c);
+ else if(a==='commit')commit();
+ else if(a==='restore'){if(!diff().length)note('Немає що скасовувати.');else{S.w={...hs()};S.f.restored=true;log('git restore .','скасувати незбережені зміни');note('Врятовано! Робот знову як в останньому коміті.')}}
+ else if(a==='back'){S.h={b:S.h.from};S.w={...hs()};log(`git switch ${S.h.b}`,'повернутися в теперішнє')}
+ else if(a==='branch')newBranch();
+ else if(a==='merge')merge();
+ else if(a==='cfdone'){const r={...C.res,...C.pick};finish(C.o,r);S.f.conf=true;log(`git commit -m "Злиття ${C.o}"`,'зберегти вирішений конфлікт');C=null;$('conf').classList.remove('show')}
+ else if(a==='cfabort'){log('git merge --abort','скасувати злиття');C=null;$('conf').classList.remove('show');note('Злиття скасовано.')}
+ else if(a==='reset'){if(t.dataset.sure){S=fresh();prevDone=null;t.dataset.sure='';t.textContent='Почати спочатку';note('')}else{t.dataset.sure='1';t.textContent='Точно? Натисни ще раз';return}}
+ check();render();
+});
+$('msg').addEventListener('keydown',e=>{if(e.key==='Enter'){commit();check();render()}});
+$('bn').addEventListener('keydown',e=>{if(e.key==='Enter'){newBranch();check();render()}});
+check();render();
+}
+</script>
+</body>
+</html>
